@@ -1,0 +1,121 @@
+name: PhoneIDE Android Build
+
+# PhoneIDE dispatches this workflow. Do not remove workflow_dispatch.
+on:
+  workflow_dispatch:
+    inputs:
+      build_debug:
+        description: "Debug APK"
+        type: boolean
+        default: true
+      build_release:
+        description: "Release APK (debug-signed when the repo has no release keystore)"
+        type: boolean
+        default: true
+      build_aab:
+        description: "Release AAB (debug-signed when the repo has no release keystore)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare runner
+        run: |
+          # A project created on the phone can carry the device's ARM64
+          # aapt2 and local SDK paths in gradle.properties /
+          # local.properties. Neither exists on GitHub's x86_64 runner,
+          # so drop them and let AGP use its own aapt2 and ANDROID_HOME.
+          if [ -f gradle.properties ]; then
+            sed -i.bak -E '/^[[:space:]]*android\.aapt2FromMavenOverride[[:space:]]*=/d' gradle.properties
+          fi
+          if [ -f local.properties ]; then
+            sed -i.bak -E '/^[[:space:]]*(sdk|ndk)\.dir[[:space:]]*=/d' local.properties
+          fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Configure CI signing
+        run: |
+          # Projects created on a phone often point the release build at
+          # a keystore that only exists on the device (or is gitignored).
+          # AGP then fails at package time with:
+          #   SigningConfig "release" is missing required property "storeFile"
+          # Fall back to the debug keystore so CI can still produce an
+          # installable release APK/AAB. Add real signing secrets to the
+          # repository to make release builds publishable.
+          GRADLE_HOME_DIR="${GRADLE_USER_HOME:-$HOME/.gradle}"
+          mkdir -p "$GRADLE_HOME_DIR/init.d"
+          cat > "$GRADLE_HOME_DIR/init.d/phoneide-ci-signing.gradle" <<'GRADLE'
+          allprojects { p ->
+              p.afterEvaluate {
+                  if (!p.plugins.hasPlugin('com.android.application')) {
+                      return
+                  }
+                  def android = p.extensions.findByName('android')
+                  def release = android?.buildTypes?.findByName('release')
+                  def signing = release?.signingConfig
+                  if (signing == null) {
+                      return
+                  }
+                  def store = signing.storeFile
+                  if (store == null || !store.exists()) {
+                      def debug = android.signingConfigs.findByName('debug')
+                      if (debug != null) {
+                          release.signingConfig = debug
+                          println '::warning::Release signing has no usable storeFile; signing the release APK/AAB with the debug keystore. Add your release keystore for a publishable build.'
+                      }
+                  }
+              }
+          }
+          GRADLE
+      - name: Verify Android project
+        run: |
+          if [ ! -f settings.gradle ] && [ ! -f settings.gradle.kts ]; then
+            echo "::error::No settings.gradle or settings.gradle.kts at the repository root. This is not an Android/Gradle project root."
+            exit 1
+          fi
+      - name: Build debug APK
+        if: inputs.build_debug
+        run: |
+          chmod +x gradlew 2>/dev/null || true
+          if [ -x ./gradlew ]; then ./gradlew assembleDebug --stacktrace; else gradle assembleDebug --stacktrace; fi
+      - uses: actions/upload-artifact@v4
+        if: inputs.build_debug
+        with:
+          name: android-debug-apk
+          path: "**/build/outputs/apk/debug/*.apk"
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build release APK
+        if: inputs.build_release
+        run: |
+          chmod +x gradlew 2>/dev/null || true
+          if [ -x ./gradlew ]; then ./gradlew assembleRelease --stacktrace; else gradle assembleRelease --stacktrace; fi
+      - uses: actions/upload-artifact@v4
+        if: inputs.build_release
+        with:
+          name: android-release-apk
+          path: "**/build/outputs/apk/release/*.apk"
+          if-no-files-found: error
+          retention-days: 30
+      - name: Build release AAB
+        if: inputs.build_aab
+        run: |
+          chmod +x gradlew 2>/dev/null || true
+          if [ -x ./gradlew ]; then ./gradlew bundleRelease --stacktrace; else gradle bundleRelease --stacktrace; fi
+      - uses: actions/upload-artifact@v4
+        if: inputs.build_aab
+        with:
+          name: android-release-aab
+          path: "**/build/outputs/bundle/release/*.aab"
+          if-no-files-found: error
+          retention-days: 30
