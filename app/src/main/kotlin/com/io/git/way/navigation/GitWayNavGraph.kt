@@ -32,6 +32,7 @@ import com.io.git.way.GitWayApp
 import com.io.git.way.ui.common.GitWaySessionViewModel
 import com.io.git.way.ui.common.GitWayViewModelFactory
 import com.io.git.way.ui.screens.actions.ActionsScreen
+import com.io.git.way.ui.screens.agent.AiAgentScreen
 import com.io.git.way.ui.screens.analysis.AnalysisScreen
 import com.io.git.way.ui.screens.auth.TokenScreen
 import com.io.git.way.ui.screens.browser.RepositoryBrowserScreen
@@ -53,7 +54,8 @@ fun GitWayNavGraph(
     themeMode: AppThemeMode,
     onThemeModeChange: (AppThemeMode) -> Unit
 ) {
-    val gitHubRepository = (LocalContext.current.applicationContext as GitWayApp).container.gitHubRepository
+    val container = (LocalContext.current.applicationContext as GitWayApp).container
+    val gitHubRepository = container.gitHubRepository
     val viewModelFactory = GitWayViewModelFactory(gitHubRepository)
     val activity = LocalContext.current as ComponentActivity
     val sessionViewModel: GitWaySessionViewModel = viewModel(factory = viewModelFactory, viewModelStoreOwner = activity)
@@ -150,8 +152,23 @@ fun GitWayNavGraph(
                 onOpenActions = { navController.navigate(Routes.Actions.route) },
                 onOpenPullRequests = { navController.navigate(Routes.PullRequests.route) },
                 onOpenIssues = { navController.navigate(Routes.Issues.route) },
-                onOpenReleases = { navController.navigate(Routes.Releases.route) }
+                onOpenReleases = { navController.navigate(Routes.Releases.route) },
+                onOpenAiAgent = { navController.navigate(Routes.AiAgent.route) }
             )
+        }
+        composable(Routes.AiAgent.route) {
+            val repo = sessionViewModel.state.selectedRepo
+            if (repo != null) {
+                AiAgentScreen(
+                    gitHubRepository = gitHubRepository,
+                    configManager = container.aiAgentConfigManager,
+                    repo = repo,
+                    initialBranch = sessionViewModel.state.selectedBranch,
+                    onBack = { navController.popBackStack() }
+                )
+            } else {
+                navController.popBackStack()
+            }
         }
         composable(Routes.Actions.route) {
             ActionsScreen(

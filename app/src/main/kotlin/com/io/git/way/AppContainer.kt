@@ -17,6 +17,7 @@
 package com.io.git.way
 
 import android.content.Context
+import com.io.git.way.data.local.AiAgentConfigManager
 import com.io.git.way.data.local.BiometricLockManager
 import com.io.git.way.data.local.TokenManager
 import com.io.git.way.data.remote.RetrofitProvider
@@ -33,4 +34,7 @@ class AppContainer(context: Context) {
     }
 
     val biometricLockManager: BiometricLockManager by lazy { BiometricLockManager(context) }
+
+    /** The person's own AI provider credentials for the AI Agent feature — GitWay ships no default key. */
+    val aiAgentConfigManager: AiAgentConfigManager by lazy { AiAgentConfigManager(context) }
 }

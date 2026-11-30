@@ -74,6 +74,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.CheckCircle
@@ -189,7 +190,8 @@ fun RepositoryBrowserScreen(
     onOpenActions: () -> Unit = {},
     onOpenPullRequests: () -> Unit = {},
     onOpenIssues: () -> Unit = {},
-    onOpenReleases: () -> Unit = {}
+    onOpenReleases: () -> Unit = {},
+    onOpenAiAgent: () -> Unit = {}
 ) {
     val state = sessionViewModel.state
     val context = LocalContext.current
@@ -321,6 +323,11 @@ fun RepositoryBrowserScreen(
                         Icon(Icons.Filled.Settings, contentDescription = "More options")
                     }
                     DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("AI Agent") },
+                            onClick = { showMoreMenu = false; onOpenAiAgent() },
+                            leadingIcon = { Icon(Icons.Filled.AutoAwesome, contentDescription = null) }
+                        )
                         DropdownMenuItem(
                             text = { Text("GitHub Actions") },
                             onClick = { showMoreMenu = false; onOpenActions() },

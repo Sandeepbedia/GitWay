@@ -32,4 +32,5 @@ sealed class Routes(val route: String) {
     data object PullRequests : Routes("pull_requests")
     data object Issues : Routes("issues")
     data object Releases : Routes("releases")
+    data object AiAgent : Routes("ai_agent")
 }
